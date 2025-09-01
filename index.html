@@ -1,0 +1,414 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>POS Burritas y Jugos</title>
+  <style>
+    body{margin:0;font-family:system-ui,Arial;background:#0f1115;color:#fff}
+    header{background:#171923;padding:12px 16px;border-bottom:2px solid #f1c232;display:flex;justify-content:space-between;align-items:center}
+    header h1{margin:0;font-size:18px}
+    #clock{font-size:13px;color:#c9d1e1}
+    .app{display:flex;gap:22px;padding:20px}
+    .panel{flex:1;background:#171923;padding:18px;border-radius:12px;border:1px solid #2a2f3a}
+    h2{margin-top:0}
+    .buttons{display:grid;grid-template-columns:repeat(2,1fr);gap:12px}
+    button{padding:14px;border-radius:10px;border:1px solid #2c354a;cursor:pointer;font-size:14px}
+    button:active{transform:scale(.97)}
+    button[disabled]{opacity:.45;cursor:not-allowed;filter:grayscale(.2)}
+    .divider{height:2px;background:#f1c232;margin:14px 0;border-radius:2px}
+    .orderList{max-height:240px;overflow:auto;margin-bottom:12px}
+    .line{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid #2a2f3a}
+    .sticky{position:sticky;bottom:0;background:#111;padding:12px;border-radius:10px;display:flex;gap:10px;align-items:center}
+    .totalBox{flex:1;background:#f1c232;color:#111;font-weight:bold;padding:10px;border-radius:8px;display:flex;justify-content:space-between}
+    .toolbar{margin-top:10px;display:flex;gap:10px;flex-wrap:wrap}
+
+    /* Chips (radios/toggles) */
+    .chips{display:flex;gap:8px;flex-wrap:wrap}
+    .chips button{background:#1b2230;border:1px solid #2a3448;padding:10px 12px;border-radius:999px;color:#fff}
+    .chips button.active{background:linear-gradient(180deg,#d16616,#b95414);border-color:#b95414;color:#0b0b0b;font-weight:700}
+
+    /* Colores específicos de productos */
+    .btn-mortadela{background:#f1c232;color:#111}
+    .btn-chorizo{background:#b22222;color:#fff}
+    .btn-tocino{background:#e67e22;color:#111}
+    .btn-aguacate{background:#2e7d32;color:#fff}
+
+    .btn-jamaica{background:#8b0000;color:#fff}
+    .btn-tamarindo{background:#6f4e37;color:#fff}
+    .btn-horchata{background:#bdc3c7;color:#111}
+    .btn-naranja{background:#9acd32;color:#111}
+    .btn-maracuya{background:#f1c232;color:#111}
+
+    .btn-negro{background:#000;color:#fff}
+    .btn-leche{background:#8b4513;color:#fff}
+
+    /* Overlay motivacional */
+    .mot{position:fixed;inset:0;display:none;align-items:center;justify-content:center;background:rgba(0,0,0,.8);z-index:100}
+    .mot .card{background:#171923;padding:30px;border-radius:14px;text-align:center;max-width:560px;border:1px solid #2a2f3a}
+    .mot h3{margin:0 0 10px;font-size:24px;color:#f1c232}
+    .mot p{font-size:18px}
+
+    /* Reporte con “tabla” de color */
+    .grid{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+    table{width:100%;border-collapse:separate;border-spacing:0 8px}
+    thead th{background:#1e2433;color:#e6eaef;border-bottom:2px solid #f1c232;padding:10px;border-radius:8px}
+    tbody tr{background:#121826;border:1px solid #2a3549;border-radius:10px}
+    tbody td{padding:10px;border-top:1px solid #273149}
+    .report-note{color:#c9d1e1;opacity:.9}
+    .subhead{font-weight:700;color:#f1c232;padding:6px 10px}
+  </style>
+</head>
+<body>
+<header>
+  <h1>Pa’ Llevar o Pa’ Comer</h1>
+  <div id="clock"></div>
+</header>
+
+<!-- Inicio del día -->
+<div class="app" id="setupView" style="flex-direction:column">
+  <div class="panel">
+    <h2>Inicio del Día</h2>
+    <div class="divider"></div>
+
+    <h3>Responsable del turno</h3>
+    <div class="chips" id="resp"></div>
+    <div class="divider"></div>
+
+    <h3>Clima</h3>
+    <div class="chips" id="clima"></div>
+    <div class="divider"></div>
+
+    <h3>Días especiales</h3>
+    <div class="chips" id="especiales"></div>
+    <div id="otrosEspecial" style="display:none;margin-top:6px">
+      <input id="txtEspecial" placeholder="Escribe aquí..." style="width:100%;padding:10px;border-radius:8px;border:1px solid #2a3549;background:#0f131c;color:#fff">
+    </div>
+    <div class="divider"></div>
+
+    <h3>Ubicación del puesto</h3>
+    <div class="chips" id="ubic"></div>
+    <div class="divider"></div>
+
+    <h3>Promoción activa</h3>
+    <div class="chips" id="promo"></div>
+    <div class="divider"></div>
+
+    <h3>Eventos externos</h3>
+    <div class="chips" id="eventos"></div>
+    <div id="otrosEvento" style="display:none;margin-top:6px">
+      <input id="txtEvento" placeholder="Escribe aquí..." style="width:100%;padding:10px;border-radius:8px;border:1px solid #2a3549;background:#0f131c;color:#fff">
+    </div>
+
+    <div class="toolbar"><button id="btnStartDay" disabled>Comenzar</button></div>
+  </div>
+</div>
+
+<!-- Menú -->
+<div class="app" id="mainView" style="display:none">
+  <div class="panel">
+    <h2>Burritas</h2>
+    <div class="buttons" id="burr"></div>
+    <div class="divider"></div>
+    <h2>Bebidas frías</h2>
+    <div class="buttons" id="cold"></div>
+    <div class="divider"></div>
+    <h2>Bebidas calientes</h2>
+    <div class="buttons" id="hot"></div>
+  </div>
+  <div class="panel">
+    <h2>Pedido Actual</h2>
+    <div class="orderList" id="orderList"></div>
+    <div class="sticky">
+      <div class="totalBox">Total: L <span id="total">0</span></div>
+      <button id="btnCharge">Confirmar</button>
+      <button id="btnNew">Nuevo</button>
+      <button id="btnCierre">Cierre del Día</button>
+    </div>
+    <div class="divider"></div>
+    <h3>Tickets de Hoy</h3>
+    <div id="tickets"></div>
+  </div>
+</div>
+
+<!-- Reporte -->
+<div class="app" id="reportView" style="display:none;flex-direction:column">
+  <div class="panel">
+    <h2>Resumen del Día</h2>
+
+    <div class="grid">
+      <table>
+        <thead><tr><th>Contexto</th><th>Valor</th></tr></thead>
+        <tbody id="ctxBody"></tbody>
+      </table>
+      <table>
+        <thead><tr><th>Categoría</th><th>Items</th><th>Ingresos (L)</th></tr></thead>
+        <tbody id="catsBody"></tbody>
+      </table>
+    </div>
+
+    <div class="divider"></div>
+    <h2>Ventas por hora</h2>
+    <canvas id="hours" width="960" height="180" style="width:100%;background:#0f1320;border:1px solid #22273a;border-radius:10px"></canvas>
+    <p id="hoursSummary" class="report-note">—</p>
+
+    <div class="divider"></div>
+    <h2>Desglose por producto (orden fijo)</h2>
+    <table>
+      <thead><tr><th>Producto</th><th>Unidades</th></tr></thead>
+      <tbody id="prodBody"></tbody>
+    </table>
+
+    <div class="divider"></div>
+    <h2>Top 3 productos</h2>
+    <ol id="top3"></ol>
+
+    <div class="divider"></div>
+    <h2>Recomendaciones</h2>
+    <ul id="reco"></ul>
+
+    <div class="divider"></div>
+    <pre id="daySummary" class="report-note">—</pre>
+    <button id="btnBack">Volver al Menú</button>
+  </div>
+</div>
+
+<!-- Overlay motivacional -->
+<div class="mot" id="motivation"><div class="card"><h3>¡Cierre del día!</h3><p id="motText"></p></div></div>
+
+<script>
+const PRODUCTS=[
+  // Burritas
+  {id:'b1',name:'Burrita de Mortadela',price:30,cls:'btn-mortadela',cat:'burr'},
+  {id:'b2',name:'Burrita de Chorizo',price:40,cls:'btn-chorizo',cat:'burr'},
+  {id:'b3',name:'Burrita de Tocino',price:40,cls:'btn-tocino',cat:'burr'},
+  {id:'b4',name:'Burrita de Aguacate',price:40,cls:'btn-aguacate',cat:'burr'},
+  // Frías
+  {id:'j1',name:'Jamaica Canela',price:40,cls:'btn-jamaica',cat:'cold'},
+  {id:'j2',name:'Tamarindo Chía',price:40,cls:'btn-tamarindo',cat:'cold'},
+  {id:'j3',name:'Horchata',price:40,cls:'btn-horchata',cat:'cold'},
+  {id:'j4',name:'Naranja Agria Chía',price:40,cls:'btn-naranja',cat:'cold'},
+  {id:'j5',name:'Maracuyá Chía',price:40,cls:'btn-maracuya',cat:'cold'},
+  // Calientes
+  {id:'c1',name:'Café Negro',price:50,cls:'btn-negro',cat:'hot'},
+  {id:'c2',name:'Café con Leche (Coco)',price:60,cls:'btn-leche',cat:'hot'},
+];
+
+const state={order:[],tickets:[],day:{responsable:'',clima:'',especiales:[],especialOtro:'',ubicacion:'',promociones:[],eventos:[],eventoOtro:'',date:'',startAt:null}};
+
+const phrases={
+  high:["¡Qué jornada, {name}! Cerraste como una leyenda.","Resultados de campeón/a, {name}.","Impecable, {name}. ¡Así se lidera!"],
+  mid:["Muy bien, {name}. Paso firme.","Buen cierre, {name}. ¡Cada cliente cuenta!","Gran actitud, {name}."],
+  low:["Gracias por dar la cara, {name}. Mañana levantamos.","Días tranquilos también cuentan, {name}.","¡Ánimo, {name}! La próxima jornada mejora."]
+};
+
+function pickPhrase(name,total,items,people){
+  let pool='low';
+  if(total>=1000||items>=25||people>=18) pool='high';
+  else if(total>=400||items>=10||people>=7) pool='mid';
+  let arr=phrases[pool];
+  return arr[Math.floor(Math.random()*arr.length)].replace('{name}',name||'Equipo');
+}
+
+function renderMenu(){
+  const burr=PRODUCTS.filter(p=>p.cat==='burr');
+  const cold=PRODUCTS.filter(p=>p.cat==='cold');
+  const hot=PRODUCTS.filter(p=>p.cat==='hot');
+  function mount(id,list){
+    const div=document.getElementById(id);div.innerHTML='';
+    list.forEach(p=>{const btn=document.createElement('button');btn.textContent=p.name+" (L "+p.price+")";btn.className=p.cls;btn.addEventListener('click',()=>addItem(p));div.appendChild(btn)});
+  }
+  mount('burr',burr); mount('cold',cold); mount('hot',hot);
+}
+function addItem(p){let line=state.order.find(l=>l.id===p.id);if(line)line.qty++;else state.order.push({id:p.id,name:p.name,price:p.price,qty:1});renderOrder();}
+function renderOrder(){const list=document.getElementById('orderList');list.innerHTML='';let total=0;state.order.forEach(l=>{total+=l.price*l.qty;let d=document.createElement('div');d.className='line';d.textContent=l.name+" x"+l.qty+" — L "+(l.price*l.qty);list.appendChild(d)});document.getElementById('total').textContent=total;}
+function charge(){if(state.order.length===0)return;state.tickets.push({at:new Date(),lines:[...state.order]});newOrder();renderTickets();}
+function newOrder(){state.order=[];renderOrder();}
+function renderTickets(){const div=document.getElementById('tickets');div.innerHTML='';state.tickets.forEach(t=>{const d=new Date(t.at);let items=t.lines.reduce((s,l)=>s+l.qty,0);div.innerHTML+=`<div>${d.toLocaleDateString()} ${d.toLocaleTimeString([], {hour:'2-digit',minute:'2-digit'})} — ${items} items</div>`});}
+
+function cierreDia(){
+  let total=0,items=0; const cats={burr:0,cold:0,hot:0}; const ingresosCats={burr:0,cold:0,hot:0};
+  const horas=Array(24).fill(0);
+  const prodCounts=new Map();
+  // inicializa todos los productos con 0 para que aparezcan siempre
+  PRODUCTS.forEach(p=>prodCounts.set(p.name,0));
+  state.tickets.forEach(t=>{
+    const h=new Date(t.at).getHours(); horas[h]++;
+    t.lines.forEach(l=>{ total+=l.price*l.qty; items+=l.qty; const cat=PRODUCTS.find(p=>p.id===l.id)?.cat||'other'; cats[cat]+=l.qty; ingresosCats[cat]+=l.qty*l.price; prodCounts.set(l.name,(prodCounts.get(l.name)||0)+l.qty); });
+  });
+  let people=state.tickets.length;
+  const phrase=pickPhrase(state.day.responsable,total,items,people);
+  document.getElementById('motText').textContent=phrase;
+  document.getElementById('motivation').style.display='flex';
+  setTimeout(()=>{document.getElementById('motivation').style.display='none';showReport(total,items,people,cats,ingresosCats,horas,prodCounts)},6000);
+}
+
+function showReport(total,items,people,cats,ingresosCats,horas,prodCounts){
+  document.getElementById('mainView').style.display='none';
+  document.getElementById('reportView').style.display='flex';
+  const ctx=[
+    ['Fecha', state.day.date||new Date().toLocaleDateString()],
+    ['Hora de entrada', state.day.startAt?new Date(state.day.startAt).toLocaleTimeString([],{hour:'2-digit',minute:'2-digit'}):'—'],
+    ['Responsable', state.day.responsable||'-'],
+    ['Ubicación', state.day.ubicacion||'-'],
+    ['Clima', state.day.clima||'-'],
+    ['Promociones', state.day.promociones.length?state.day.promociones.join(', '):'—'],
+    ['Días especiales', state.day.especiales.length?state.day.especiales.join(', '):'—'],
+    ['Otros (especiales)', state.day.especialOtro||'—'],
+    ['Eventos', state.day.eventos.length?state.day.eventos.join(', '):'—'],
+    ['Otros (eventos)', state.day.eventoOtro||'—']
+  ];
+  const ctxBody=document.getElementById('ctxBody'); ctxBody.innerHTML='';
+  ctx.forEach(([k,v])=>{const tr=document.createElement('tr');tr.innerHTML=`<td>${k}</td><td>${v}</td>`;ctxBody.appendChild(tr)});
+
+  const catsBody=document.getElementById('catsBody'); catsBody.innerHTML='';
+  [['Burritas','burr'],['Bebidas frías','cold'],['Bebidas calientes','hot']].forEach(([n,c])=>{
+    const tr=document.createElement('tr'); tr.innerHTML=`<td>${n}</td><td>${cats[c]||0}</td><td>${(ingresosCats[c]||0).toFixed(2)}</td>`; catsBody.appendChild(tr);
+  });
+
+  // Horas (gráfica + texto)
+  drawHours(horas);
+  const max=Math.max(...horas), min=Math.min(...horas);
+  const tops=horas.map((v,i)=>[v,i]).filter(([v])=>v===max).map(([,i])=>`${String(i).padStart(2,'0')}:00`);
+  const lows=horas.map((v,i)=>[v,i]).filter(([v])=>v===min).map(([,i])=>`${String(i).padStart(2,'0')}:00`);
+  document.getElementById('hoursSummary').textContent = `Hora(s) con más tickets: ${tops.join(', ')} • Hora(s) con menos: ${lows.join(', ')}`;
+
+  // Desglose por producto (orden fijo solicitado)
+  const FIXED_ORDER=[
+    'Burritas',
+    'Burrita de Mortadela',
+    'Burrita de Chorizo',
+    'Burrita de Tocino',
+    'Burrita de Aguacate',
+    'Bebidas frías',
+    'Jamaica Canela',
+    'Tamarindo Chía',
+    'Horchata'
+  ];
+  const prodBody=document.getElementById('prodBody'); prodBody.innerHTML='';
+  function addHeader(text){const tr=document.createElement('tr'); tr.innerHTML=`<td class="subhead" colspan="2">${text}</td>`; prodBody.appendChild(tr);}
+  function addRow(name){const tr=document.createElement('tr'); tr.innerHTML=`<td>${name}</td><td>${prodCounts.get(name)||0}</td>`; prodBody.appendChild(tr);}
+  FIXED_ORDER.forEach(key=>{ if(key==='Burritas'||key==='Bebidas frías') addHeader(key); else addRow(key); });
+  // Agregar el resto (no duplicar los ya listados) en orden descendente
+  const listed=new Set(FIXED_ORDER);
+  [...prodCounts.entries()].filter(([n])=>!listed.has(n)).sort((a,b)=>b[1]-a[1]).forEach(([name,qty])=>{ if(qty>0){ addRow(name); }});
+
+  // Top 3 productos por unidades
+  const top3=document.getElementById('top3'); top3.innerHTML='';
+  [...prodCounts.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3).forEach(([name,qty])=>{ const li=document.createElement('li'); li.textContent=`${name} — ${qty}`; top3.appendChild(li); });
+
+  // Recomendaciones (simples reglas basadas en datos)
+  const reco=document.getElementById('reco'); reco.innerHTML='';
+  const rec=[];
+  if((cats.cold||0) > (cats.burr||0) && (cats.cold||0) > (cats.hot||0)) rec.push('Refuerza stock y visibilidad de **bebidas frías** (pico de demanda).');
+  if((cats.burr||0) > (cats.cold||0) && (cats.burr||0) > (cats.hot||0)) rec.push('Prepara mise en place de **burritas** antes de las horas pico.');
+  if((cats.hot||0) > 0 && (cats.cold||0) === 0) rec.push('Considera un combo **Café + Burrita** para subir ticket promedio.');
+  // horas pico/valle
+  if(max>0){ rec.push(`Abre promo/upsell en horas pico: ${tops.join(', ')}.`); }
+  const lowHours=lows.filter(h=>!tops.includes(h)); if(lowHours.length){ rec.push(`Activa oferta táctica en horas bajas: ${lowHours.join(', ')}.`); }
+  // producto más bajo
+  const sorted=[...prodCounts.entries()].sort((a,b)=>a[1]-b[1]);
+  const lowest=sorted.find(([n,q])=>q>0);
+  if(lowest){ rec.push(`Empuja **${lowest[0]}** (rotación baja) con degustación o 2x1 corto.`); }
+  if(rec.length===0) rec.push('Buen balance hoy. Mantén surtido y tiempos de servicio.');
+  rec.forEach(txt=>{ const li=document.createElement('li'); li.innerHTML=txt; reco.appendChild(li); });
+
+  // Resumen principal
+  document.getElementById('daySummary').textContent=`Personas atendidas: ${people}
+Items vendidos: ${items}
+Ingresos totales: L ${total.toFixed(2)}`;
+}
+
+function volverMenu(){document.getElementById('reportView').style.display='none';document.getElementById('mainView').style.display='flex';}
+function startDay(){
+  state.day.date=new Date().toLocaleDateString();
+  state.day.startAt=new Date(); // hora de entrada
+  state.day.especialOtro=document.getElementById('txtEspecial').value.trim();
+  state.day.eventoOtro=document.getElementById('txtEvento').value.trim();
+  document.getElementById('setupView').style.display='none';
+  document.getElementById('mainView').style.display='flex';
+}
+function tick(){document.getElementById('clock').textContent=new Date().toLocaleString();}
+
+function validateStart(){
+  const ok= !!(state.day.responsable && state.day.clima && state.day.ubicacion);
+  const btn=document.getElementById('btnStartDay');
+  btn.disabled=!ok;
+}
+
+function makeChips(id,arr,radio){
+  const div=document.getElementById(id);div.innerHTML='';
+  arr.forEach(([lab,val])=>{
+    const b=document.createElement('button');b.textContent=lab;
+    b.addEventListener('click',()=>{
+      if(radio){
+        div.querySelectorAll('button').forEach(x=>x.classList.remove('active'));
+        b.classList.add('active');
+        if(id==='resp')state.day.responsable=lab;
+        if(id==='clima')state.day.clima=lab;
+        if(id==='ubic')state.day.ubicacion=lab;
+        validateStart();
+      }else{
+        b.classList.toggle('active');
+        if(id==='promo'){
+          const set=new Set(state.day.promociones);
+          b.classList.contains('active')?set.add(lab):set.delete(lab);
+          state.day.promociones=[...set];
+        }
+        if(id==='eventos'){
+          const set=new Set(state.day.eventos);
+          b.classList.contains('active')?set.add(lab):set.delete(lab);
+          state.day.eventos=[...set];
+          if(val==='otros')document.getElementById('otrosEvento').style.display=b.classList.contains('active')?'block':'none';
+        }
+        if(id==='especiales'){
+          const set=new Set(state.day.especiales);
+          b.classList.contains('active')?set.add(lab):set.delete(lab);
+          state.day.especiales=[...set];
+          if(val==='otros')document.getElementById('otrosEspecial').style.display=b.classList.contains('active')?'block':'none';
+        }
+      }
+    });
+    div.appendChild(b)
+  });
+}
+
+// INIT (DOMContentLoaded)
+window.addEventListener('DOMContentLoaded',()=>{
+  tick(); setInterval(tick,1000);
+
+  // Radios
+  makeChips('resp',[["Juan Funes","jf"],["Juan Carlos","jc"],["Cecilia","ce"],["Brenda","br"]],true);
+  makeChips('clima',[["Lluvioso","ll"],["Caluroso","ca"],["Frío","fr"],["Nublado","nu"],["Normal","no"],["Llovió anoche","lan"]],true);
+  makeChips('ubic',[["Colonia Las Vegas","lv"],["Maxi","ma"],["ZIP San José","zip"]],true);
+
+  // Toggles
+  makeChips('especiales',[["Día feriado","df"],["Ayer fue feriado","af"],["Mañana es feriado","mf"],["Partido ayer","pa"],["Partido hoy","ph"],["No hay escuela","ne"],["Otros","otros"]],false);
+  makeChips('promo',[["Café gratis","cg"],["Jugo gratis","jg"],["Golden Burrita","gb"]],false);
+  makeChips('eventos',[["Marcha","ma"],["Manifestación","man"],["Concierto","co"],["Calle cerrada","cc"],["Calle en construcción","ccon"],["Otros","otros"]],false);
+
+  renderMenu(); renderOrder();
+
+  document.getElementById('btnStartDay').addEventListener('click', startDay);
+  document.getElementById('btnCharge').addEventListener('click', charge);
+  document.getElementById('btnNew').addEventListener('click', newOrder);
+  document.getElementById('btnCierre').addEventListener('click', cierreDia);
+  document.getElementById('btnBack').addEventListener('click', volverMenu);
+
+  // Validación inicial
+  validateStart();
+});
+
+// simple canvas bar chart
+function drawHours(arr){
+  const cv=document.getElementById('hours'); if(!cv) return; const ctx=cv.getContext('2d');
+  const W=cv.width, H=cv.height; ctx.clearRect(0,0,W,H);
+  const pad=28, gw=W-pad*2, gh=H-pad*2; const max=Math.max(1,...arr);
+  ctx.strokeStyle='#273149'; ctx.beginPath(); for(let i=0;i<=4;i++){ const y=pad+gh*i/4; ctx.moveTo(pad,y); ctx.lineTo(W-pad,y);} ctx.stroke();
+  const n=24, barW=gw/n-2; ctx.fillStyle='#f1c232';
+  arr.forEach((v,i)=>{ const h=Math.round(gh*(v/max)); const x=pad+i*(gw/n)+1; const y=H-pad-h; ctx.fillRect(x,y,barW,h); });
+  ctx.fillStyle='#c9d1e1'; ctx.font='10px system-ui'; ctx.textAlign='center'; for(let i=0;i<24;i+=2){ const x=pad+(i+0.5)*(gw/n); ctx.fillText(String(i).padStart(2,'0'), x, H-8); }
+}
+</script>
+</body>
+</html>
